@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "GovGuard AI & Cloud Governance Platform"
+message: "If you use this software or benchmark suite in your research, please cite it using these metadata."
+type: software
+authors:
+  - family-names: "Chandrasekaran"
+    given-names: "Ezhilarasan"
+    orcid: "https://orcid.org/0009-0001-7856-8531"
+version: 0.1.0-SNAPSHOT
+date-released: 2026-12-01
+license: Apache-2.0
+repository-code: "https://github.com"
+keywords:
+  - "distributed-systems"
+  - "circuit-breaker"
+  - "llm-governance"
+  - "zero-trust"
+  - "spring-boot"
+  - "nist-ai-rmf"
