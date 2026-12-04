@@ -21,5 +21,6 @@
     </properties>
     <modules>
         <module>depguard-sync</module>
+        <module>benchmark-harness</module>
     </modules>
 </project>
