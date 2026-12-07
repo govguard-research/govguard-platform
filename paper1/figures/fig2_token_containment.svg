@@ -1,0 +1,18 @@
+<svg xmlns="http://w3.org" width="820" height="430" viewBox="0 0 820 430">
+<style>.t{font:bold 16px Arial,sans-serif;fill:#111}.a{font:12px Arial,sans-serif;fill:#333}.v{font:bold 11px Arial,sans-serif;fill:#111}.l{font:12px Arial,sans-serif;fill:#222}</style>
+<rect width="820" height="430" fill="#fff"/>
+<text x="410" y="30" text-anchor="middle" class="t">Fig. 2. Total Tokens Consumed vs. 25,000 TPM Quota Cap (500-Request Burst)</text>
+<line x1="100" y1="350" x2="760" y2="350" stroke="#333" stroke-width="1.5"/>
+<line x1="100" y1="60" x2="100" y2="350" stroke="#333" stroke-width="1.5"/>
+<text x="28" y="205" text-anchor="middle" transform="rotate(-90 28 205)" class="a">Tokens Consumed</text>
+<line x1="100" y1="315" x2="760" y2="315" stroke="#d93025" stroke-width="2" stroke-dasharray="6,4"/>
+<text x="755" y="308" text-anchor="end" class="v" fill="#d93025">Configured Quota Cap: 25,000 TPM</text>
+<rect x="145" y="105" width="85" height="245" fill="#d95f0e"/><text x="187" y="99" text-anchor="middle" class="v">175,000</text>
+<text x="187" y="372" text-anchor="middle" class="a">Unprotected</text>
+<rect x="295" y="105" width="85" height="245" fill="#d95f0e"/><text x="337" y="99" text-anchor="middle" class="v">175,000</text>
+<text x="337" y="372" text-anchor="middle" class="a">Resilience4j</text>
+<rect x="445" y="105" width="85" height="245" fill="#d95f0e"/><text x="487" y="99" text-anchor="middle" class="v">175,000</text>
+<text x="487" y="372" text-anchor="middle" class="a">Istio Outlier</text>
+<rect x="595" y="329" width="85" height="21" fill="#188038"/><text x="637" y="323" text-anchor="middle" class="v">14,700 (Safe)</text>
+<text x="637" y="372" text-anchor="middle" class="a" font-weight="bold">DepGuard-Sync</text>
+</svg>

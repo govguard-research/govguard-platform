@@ -1,0 +1,34 @@
+<svg xmlns="http://w3.org" width="820" height="430" viewBox="0 0 820 430">
+<style>.t{font:bold 16px Arial,sans-serif;fill:#111}.a{font:12px Arial,sans-serif;fill:#333}.v{font:bold 11px Arial,sans-serif;fill:#111}.l{font:12px Arial,sans-serif;fill:#222}</style>
+<rect width="820" height="430" fill="#fff"/>
+<text x="410" y="30" text-anchor="middle" class="t">Fig. 1. Tail Latency Comparison (p50, p95, p99) Under 500-Request LLM Burst</text>
+<line x1="90" y1="360" x2="770" y2="360" stroke="#333" stroke-width="1.5"/>
+<line x1="90" y1="60" x2="90" y2="360" stroke="#333" stroke-width="1.5"/>
+<text x="25" y="210" text-anchor="middle" transform="rotate(-90 25 210)" class="a">Latency (milliseconds)</text>
+<text x="80" y="364" text-anchor="end" class="a">0</text>
+<text x="80" y="278" text-anchor="end" class="a">100</text>
+<line x1="90" y1="274" x2="770" y2="274" stroke="#e0e0e0" stroke-dasharray="4"/>
+<text x="80" y="192" text-anchor="end" class="a">200</text>
+<line x1="90" y1="188" x2="770" y2="188" stroke="#e0e0e0" stroke-dasharray="4"/>
+<text x="80" y="106" text-anchor="end" class="a">300</text>
+<line x1="90" y1="102" x2="770" y2="102" stroke="#e0e0e0" stroke-dasharray="4"/>
+<rect x="120" y="336" width="32" height="24" fill="#6baed6"/><text x="136" y="330" text-anchor="middle" class="v">28</text>
+<rect x="156" y="95" width="32" height="265" fill="#2171b5"/><text x="172" y="89" text-anchor="middle" class="v">309</text>
+<rect x="192" y="92" width="32" height="268" fill="#08306b"/><text x="208" y="86" text-anchor="middle" class="v">312</text>
+<text x="172" y="382" text-anchor="middle" class="a">Unprotected REST</text>
+<rect x="290" y="336" width="32" height="24" fill="#6baed6"/><text x="306" y="330" text-anchor="middle" class="v">28</text>
+<rect x="326" y="111" width="32" height="249" fill="#2171b5"/><text x="342" y="105" text-anchor="middle" class="v">290</text>
+<rect x="362" y="109" width="32" height="251" fill="#08306b"/><text x="378" y="103" text-anchor="middle" class="v">293</text>
+<text x="342" y="382" text-anchor="middle" class="a">Resilience4j</text>
+<rect x="460" y="332" width="32" height="28" fill="#6baed6"/><text x="476" y="326" text-anchor="middle" class="v">32</text>
+<rect x="496" y="104" width="32" height="256" fill="#2171b5"/><text x="512" y="98" text-anchor="middle" class="v">299</text>
+<rect x="532" y="101" width="32" height="259" fill="#08306b"/><text x="548" y="95" text-anchor="middle" class="v">302</text>
+<text x="512" y="382" text-anchor="middle" class="a">Istio Outlier</text>
+<rect x="630" y="358" width="32" height="2" fill="#6baed6"/><text x="646" y="352" text-anchor="middle" class="v">0</text>
+<rect x="666" y="343" width="32" height="17" fill="#2171b5"/><text x="682" y="337" text-anchor="middle" class="v">20</text>
+<rect x="702" y="339" width="32" height="21" fill="#08306b"/><text x="718" y="333" text-anchor="middle" class="v">24</text>
+<text x="682" y="382" text-anchor="middle" class="a" font-weight="bold">DepGuard-Sync</text>
+<rect x="250" y="404" width="14" height="14" fill="#6baed6"/><text x="270" y="416" class="l">p50 Median</text>
+<rect x="375" y="404" width="14" height="14" fill="#2171b5"/><text x="395" y="416" class="l">p95 Tail</text>
+<rect x="480" y="404" width="14" height="14" fill="#08306b"/><text x="500" y="416" class="l">p99 Tail</text>
+</svg>
