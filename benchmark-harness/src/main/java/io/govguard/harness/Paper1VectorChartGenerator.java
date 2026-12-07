@@ -7,7 +7,7 @@ import java.nio.file.Path;
 public class Paper1VectorChartGenerator {
 
     private static final String SVG_OPEN =
-            "<svg xmlns=\"http://w3.org\" width=\"820\" height=\"430\" viewBox=\"0 0 820 430\">\n" +
+            "<svg xmlns=\"http://w3.org" + "/2000/svg\" width=\"820\" height=\"430\" viewBox=\"0 0 820 430\">\n" +
                     "<style>" +
                     ".t{font:bold 16px Arial,sans-serif;fill:#111}" +
                     ".a{font:12px Arial,sans-serif;fill:#333}" +

@@ -1,4 +1,4 @@
-<svg xmlns="http://w3.org" width="820" height="430" viewBox="0 0 820 430">
+<svg xmlns="http://w3.org/2000/svg" width="820" height="430" viewBox="0 0 820 430">
 <style>.t{font:bold 16px Arial,sans-serif;fill:#111}.a{font:12px Arial,sans-serif;fill:#333}.v{font:bold 11px Arial,sans-serif;fill:#111}.l{font:12px Arial,sans-serif;fill:#222}</style>
 <rect width="820" height="430" fill="#fff"/>
 <text x="410" y="30" text-anchor="middle" class="t">Fig. 1. Tail Latency Comparison (p50, p95, p99) Under 500-Request LLM Burst</text>
