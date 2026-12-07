@@ -1,19 +1,32 @@
 cff-version: 1.2.0
-title: "GovGuard AI & Cloud Governance Platform"
-message: "If you use this software or benchmark suite in your research, please cite it using these metadata."
+title: "GovGuard AI & Cloud Governance Platform (DepGuard-Sync)"
+message: "If you use this software, benchmark suite, or IEEE manuscript in your research, please cite it using these metadata."
 type: software
 authors:
   - family-names: "Chandrasekaran"
     given-names: "Ezhilarasan"
     orcid: "https://orcid.org/0009-0001-7856-8531"
-version: 0.1.0-SNAPSHOT
-date-released: 2026-12-01
+    city: "Plainsboro"
+    region: "NJ"
+    country: "US"
+version: 0.1.0
+date-released: 2026-12-07
 license: Apache-2.0
-repository-code: "https://github.com"
+repository-code: "https://github.com/govguard-research/govguard-platform"
 keywords:
   - "distributed-systems"
   - "circuit-breaker"
   - "llm-governance"
   - "zero-trust"
+  - "lock-free-algorithms"
   - "spring-boot"
   - "nist-ai-rmf"
+preferred-citation:
+  type: conference-paper
+  title: "Dependency-Aware and Lock-Free Token-Budget Circuit Breaking for Distributed Microservices and Enterprise LLM Gateways"
+  authors:
+    - family-names: "Chandrasekaran"
+      given-names: "Ezhilarasan"
+      orcid: "https://orcid.org/0009-0001-7856-8531"
+  year: 2026
+  notes: "U.S. Provisional Patent Application No. 64/213,679 (Filed Dec. 7, 2026)"
