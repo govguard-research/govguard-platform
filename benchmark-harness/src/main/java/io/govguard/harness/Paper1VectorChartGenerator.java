@@ -111,15 +111,17 @@ public class Paper1VectorChartGenerator {
                 "<line x1=\"120\" y1=\"350\" x2=\"720\" y2=\"350\" stroke=\"#333\" stroke-width=\"1.5\"/>\n" +
                 "<line x1=\"120\" y1=\"60\" x2=\"120\" y2=\"350\" stroke=\"#333\" stroke-width=\"1.5\"/>\n" +
                 "<text x=\"35\" y=\"205\" text-anchor=\"middle\" transform=\"rotate(-90 35 205)\" class=\"a\">Tokens Admitted Under 100 Threads</text>\n" +
-                "<line x1=\"120\" y1=\"150\" x2=\"720\" y2=\"150\" stroke=\"#d93025\" stroke-width=\"2\" stroke-dasharray=\"6,4\"/>\n" +
-                "<text x=\"715\" y=\"142\" text-anchor=\"end\" class=\"v\" fill=\"#d93025\">Exact Quota Invariant: 10,000 Tokens (40 Requests)</text>\n" +
-                bar(220, 90, 110, 260, "#d95f0e", "13,000 (+30% Race Overrun)") +
+                "<line x1=\"120\" y1=\"160\" x2=\"720\" y2=\"160\" stroke=\"#d93025\" stroke-width=\"2\" stroke-dasharray=\"6,4\"/>\n" +
+                "<line x1=\"455\" y1=\"68\" x2=\"485\" y2=\"68\" stroke=\"#d93025\" stroke-width=\"2\" stroke-dasharray=\"6,4\"/>\n" +
+                "<text x=\"492\" y=\"72\" text-anchor=\"start\" class=\"v\" fill=\"#d93025\">Quota Invariant: 10,000 Tokens (40 Req)</text>\n" +
+                bar(220, 105, 110, 245, "#d95f0e", "13,000 (+30% Race Overrun)") +
                 "<text x=\"275\" y=\"375\" text-anchor=\"middle\" class=\"a\">Non-Atomic Check-Then-Act</text>\n" +
-                bar(480, 150, 110, 200, "#188038", "10,000 (0% Overrun)") +
+                bar(480, 160, 110, 190, "#188038", "10,000 (0% Overrun)") +
                 "<text x=\"535\" y=\"375\" text-anchor=\"middle\" class=\"a\" font-weight=\"bold\">DepGuard AtomicReference CAS</text>\n" +
                 "</svg>";
         Files.writeString(out, body, StandardCharsets.UTF_8);
     }
+
 
     private static String bar(int x, int y, int w, int h, String color, String label) {
         return String.format(
