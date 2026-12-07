@@ -72,10 +72,10 @@ where $\text{IsAvailable}(v, t_{\text{now}})$ holds iff $S_v \neq \textsc{Open}$
 
 To eliminate mutex contention during concurrent burst arrivals, \textsc{DepGuard-Sync} encapsulates the rolling window $W_u = (t^{\text{start}}u, c_u)$ inside a Java \texttt{AtomicReference}. Upon invocation of $\text{TryAcquire}(u, e{\text{req}}, t_{\text{now}})$, the state transition function $\Phi(W_u, e_{\text{req}}, t_{\text{now}})$ executes via an atomic hardware Compare-And-Swap loop (\texttt{updateAndGet}). First, the active window baseline $(t', c')$ is normalized: if $t_{\text{now}} - t^{\text{start}}u \ge 60,000,\text{ms}$, then $(t', c') = (t{\text{now}}, 0)$; otherwise, $(t', c') = (t^{\text{start}}u, c_u)$. Second, the admission invariant $c' + e{\text{req}} \le B^{\max}u$ is evaluated atomically:
 \begin{equation}
-W^{\text{next}}u = \begin{cases}
-(t', c' + e{\text{req}}) & \text{if } c' + e{\text{req}} \le B^{\max}u \quad (\text{Admitted}) \
-(t', c') & \text{if } c' + e{\text{req}} > B^{\max}u \quad (\text{Rejected})
-\end{cases}
+W^{\text{next}}_{u} = (t', c' + e_{\text{req}}) \quad \text{if } c' + e_{\text{req}} \le B^{\max}_{u} \quad (\text{Admitted})
+\end{equation}
+\begin{equation}
+W^{\text{next}}_{u} = (t', c') \quad \text{if } c' + e_{\text{req}} > B^{\max}_{u} \quad (\text{Rejected})
 \end{equation}
 Because window expiration reset $(t{\text{now}}, 0)$ and token admission $(t', c' + e_{\text{req}})$ occur within a single atomic reference swap, no two concurrent threads can simultaneously reset a boundary window or exceed $B^{\max}u$. When $c' + e{\text{req}} > B^{\max}_u$, the breaker atomically transitions $S_u \leftarrow \textsc{Open}$ and rejects the call in sub-millisecond time.
 
