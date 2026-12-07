@@ -64,7 +64,7 @@ When an incoming request with estimated token cost $e_{\text{req}}$ arrives at a
 
 The transitive path health predicate $\mathcal{H}(u, e_{\text{req}})$ evaluates to \textsc{True} if and only if:
 \begin{equation}
-\mathcal{H}(u, e_{\text{req}}) = \left( \bigwedge_{v \in R(u) \setminus \{u\}} \text{IsAvailable}(v, t_{\text{now}}) \right) \land \text{TryAcquire}(u, e_{\text{req}}, t_{\text{now}})
+\mathcal{H}(u, e_{\text{req}}) = \Bigl(\bigwedge_{v \in R(u) \setminus \{u\}} \mathrm{IsAvailable}(v, t_{\text{now}})\Bigr) \land \mathrm{TryAcquire}(u, e_{\text{req}}, t_{\text{now}})
 \end{equation}
 where $\text{IsAvailable}(v, t_{\text{now}})$ holds iff $S_v \neq \textsc{Open}$ or $(t_{\text{now}} - t^{\text{open}}_v) \ge \Delta_{\text{open}}$. If any transitive downstream dependency $v \in R(u)$ is unavailable, $\mathcal{H}(u, e_{\text{req}})$ short-circuits immediately in memory without allocating downstream network I/O.
 
@@ -160,8 +160,8 @@ Future work extends this architecture across two companion layers within the \te
 
 \begin{thebibliography}{00}
 \bibitem{nygard} M.~T.~Nygard, \textit{Release It!: Design and Deploy Production-Ready Software}, 2nd~ed. Raleigh, NC, USA: Pragmatic Bookshelf, 2018.
-\bibitem{resilience4j} R.~Winkler and B.~Storck, ``Resilience4j: Fault tolerance library designed for Java~8 and functional programming,'' GitHub Repository, 2024. [Online]. Available: \url{https://github.com}
-\bibitem{istio} Istio Authors, ``Istio Traffic Management: Circuit Breaking and Outlier Detection,'' Cloud Native Computing Foundation (CNCF), 2025. [Online]. Available: \url{https://istio.io}
+\bibitem{resilience4j} R.~Winkler and B.~Storck, ``Resilience4j: Fault tolerance library designed for Java~8 and functional programming,'' GitHub Repository, 2024. [Online]. Available: \texttt{https://github.com}
+\bibitem{istio} Istio Authors, ``Istio Traffic Management: Circuit Breaking and Outlier Detection,'' Cloud Native Computing Foundation (CNCF), 2025. [Online]. Available: \texttt{istio.io/latest/docs/tasks/traffic-management/circuit-breaking/}
 \bibitem{tokenbucket} J.~S.~Turner, ``New directions in communications (or which way to the information age?),'' \textit{IEEE Communications Magazine}, vol.~24, no.~10, pp.~8--15, Oct.~1986.
 \bibitem{depguard_patent} E.~Chandrasekaran, ``Dependency-Aware and Lock-Free Token-Budget Circuit Breaking System and Method for Distributed Microservices and Enterprise Large Language Model Gateways,'' U.S. Provisional Patent Application No.~64/213,679, filed Dec.~7, 2026.
 \end{thebibliography}
