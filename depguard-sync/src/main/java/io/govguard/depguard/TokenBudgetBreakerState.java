@@ -1,6 +1,9 @@
 package io.govguard.depguard;
 
-import java.time.Instant;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -9,72 +12,131 @@ public class TokenBudgetBreakerState {
 
     public enum State { CLOSED, OPEN, HALF_OPEN }
 
-    private final String dependencyId;
+    public record TokenWindow(long windowStartMillis, int tokensConsumed) {}
+
+    private final String serviceId;
     private final int maxTokensPerMinute;
     private final int failureThreshold;
     private final long openDurationMillis;
 
     private final AtomicReference<State> state = new AtomicReference<>(State.CLOSED);
     private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
-    private final AtomicLong tokensUsedInWindow = new AtomicLong(0);
-    private final AtomicLong windowStartMillis = new AtomicLong(Instant.now().toEpochMilli());
     private final AtomicLong openedAtMillis = new AtomicLong(0);
+    private final AtomicReference<TokenWindow> tokenWindow =
+            new AtomicReference<>(new TokenWindow(System.currentTimeMillis(), 0));
 
-    public TokenBudgetBreakerState(String dependencyId, int maxTokensPerMinute, int failureThreshold, long openDurationMillis) {
-        this.dependencyId = dependencyId;
+    private final Counter rejectedRequestsCounter;
+    private final Counter stateTransitionCounter;
+
+    public TokenBudgetBreakerState(
+            String serviceId,
+            int maxTokensPerMinute,
+            int failureThreshold,
+            long openDurationMillis,
+            MeterRegistry meterRegistry) {
+        this.serviceId = serviceId;
         this.maxTokensPerMinute = maxTokensPerMinute;
         this.failureThreshold = failureThreshold;
         this.openDurationMillis = openDurationMillis;
+
+        this.rejectedRequestsCounter = Counter.builder("depguard.requests.rejected")
+                .tag("service", serviceId)
+                .register(meterRegistry);
+        this.stateTransitionCounter = Counter.builder("depguard.circuit.transitions")
+                .tag("service", serviceId)
+                .register(meterRegistry);
     }
 
-    public synchronized boolean tryAcquire(int estimatedTokens) {
-        long now = Instant.now().toEpochMilli();
+    public TokenBudgetBreakerState(
+            String serviceId,
+            int maxTokensPerMinute,
+            int failureThreshold,
+            long openDurationMillis) {
+        this(serviceId, maxTokensPerMinute, failureThreshold, openDurationMillis,
+                new io.micrometer.core.instrument.simple.SimpleMeterRegistry());
+    }
 
-        if (now - windowStartMillis.get() >= 60_000L) {
-            windowStartMillis.set(now);
-            tokensUsedInWindow.set(0);
-        }
+    public boolean tryAcquire(int estimatedTokens) {
+        long now = System.currentTimeMillis();
+        State current = state.get();
 
-        if (state.get() == State.OPEN) {
+        if (current == State.OPEN) {
             if (now - openedAtMillis.get() >= openDurationMillis) {
-                state.set(State.HALF_OPEN);
+                if (state.compareAndSet(State.OPEN, State.HALF_OPEN)) {
+                    stateTransitionCounter.increment();
+                }
             } else {
+                rejectedRequestsCounter.increment();
                 return false;
             }
         }
 
-        if (tokensUsedInWindow.get() + estimatedTokens > maxTokensPerMinute) {
+        if (!tryConsumeTokensAtomically(estimatedTokens, now)) {
             tripOpen(now);
+            rejectedRequestsCounter.increment();
             return false;
         }
-
-        tokensUsedInWindow.addAndGet(estimatedTokens);
         return true;
     }
 
-    public synchronized void recordSuccess(int actualTokensDelta) {
-        if (actualTokensDelta > 0) {
-            tokensUsedInWindow.addAndGet(actualTokensDelta);
+    private boolean tryConsumeTokensAtomically(int estimatedTokens, long now) {
+        AtomicBoolean acquired = new AtomicBoolean(false);
+        tokenWindow.updateAndGet(prev -> {
+            long activeStart = prev.windowStartMillis();
+            int activeTokens = prev.tokensConsumed();
+            if (now - activeStart >= 60_000L) {
+                activeStart = now;
+                activeTokens = 0;
+            }
+            if (activeTokens + estimatedTokens <= maxTokensPerMinute) {
+                acquired.set(true);
+                return new TokenWindow(activeStart, activeTokens + estimatedTokens);
+            }
+            acquired.set(false);
+            return new TokenWindow(activeStart, activeTokens);
+        });
+        return acquired.get();
+    }
+
+    public void recordSuccess(int actualAdditionalTokens) {
+        if (actualAdditionalTokens > 0) {
+            tryConsumeTokensAtomically(actualAdditionalTokens, System.currentTimeMillis());
         }
         consecutiveFailures.set(0);
-        if (state.get() == State.HALF_OPEN) {
-            state.set(State.CLOSED);
+        if (state.compareAndSet(State.HALF_OPEN, State.CLOSED)) {
+            stateTransitionCounter.increment();
         }
     }
 
-    public synchronized void recordFailure() {
-        long now = Instant.now().toEpochMilli();
-        if (consecutiveFailures.incrementAndGet() >= failureThreshold || state.get() == State.HALF_OPEN) {
-            tripOpen(now);
+    public void recordFailure() {
+        int failures = consecutiveFailures.incrementAndGet();
+        if (failures >= failureThreshold || state.get() == State.HALF_OPEN) {
+            tripOpen(System.currentTimeMillis());
         }
     }
 
-    private void tripOpen(long timestampMillis) {
-        state.set(State.OPEN);
-        openedAtMillis.set(timestampMillis);
+    private void tripOpen(long now) {
+        State prev = state.getAndSet(State.OPEN);
+        openedAtMillis.set(now);
+        if (prev != State.OPEN) {
+            stateTransitionCounter.increment();
+        }
     }
 
-    public State getState() { return state.get(); }
-    public String getDependencyId() { return dependencyId; }
-    public long getTokensUsedInWindow() { return tokensUsedInWindow.get(); }
+    public State getState() {
+        return state.get();
+    }
+
+    public String getServiceId() {
+        return serviceId;
+    }
+
+    public int getCurrentWindowTokens() {
+        return tokenWindow.get().tokensConsumed();
+    }
+
+    public int getTokensUsedInWindow() {
+        return tokenWindow.get().tokensConsumed();
+    }
+
 }
