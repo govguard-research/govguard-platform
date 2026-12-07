@@ -75,7 +75,7 @@ mvn -pl benchmark-harness exec:java -Dexec.mainClass="io.govguard.harness.Benchm
 
 ## 5. Intellectual Property & Academic Citation
 
-* **Patent Pending:** E. Chandrasekaran, *"Dependency-Aware and Lock-Free Token-Budget Circuit Breaking System and Method for Distributed Microservices and Enterprise Large Language Model Gateways,"* **U.S. Provisional Patent Application No. 64/213,679**, filed December 7, 2026.
-* **Academic Paper:** E. Chandrasekaran, *"Dependency-Aware and Lock-Free Token-Budget Circuit Breaking for Distributed Microservices and Enterprise LLM Gateways,"* IEEE Manuscript (`paper1/DepGuard_Sync_IEEE_CameraReady.pdf`), 2026.
+* **Patent Pending:** Ezhilarasan Chandrasekaran, *"Dependency-Aware and Lock-Free Token-Budget Circuit Breaking System and Method for Distributed Microservices and Enterprise Large Language Model Gateways,"* **U.S. Provisional Patent Application No. 64/213,679**, filed December 7, 2026.
+* **Academic Paper:** Ezhilarasan Chandrasekaran, *"Dependency-Aware and Lock-Free Token-Budget Circuit Breaking for Distributed Microservices and Enterprise LLM Gateways,"* IEEE Manuscript (`paper1/DepGuard_Sync_IEEE_CameraReady.pdf`), 2026.
 
 To cite this repository in BibTeX, click **"Cite this repository"** in the right-hand GitHub sidebar (`CITATION.cff`).
