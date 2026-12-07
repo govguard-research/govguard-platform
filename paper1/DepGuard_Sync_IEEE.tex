@@ -1,0 +1,81 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+
+\begin{document}
+
+\title{Dependency-Aware and Lock-Free Token-Budget Circuit Breaking for Distributed Microservices and Enterprise LLM Gateways}
+
+\author{\IEEEauthorblockN{Ezhilarasan Chandrasekaran}
+\IEEEauthorblockA{\textit{Independent Systems \& AI Governance Researcher} \\
+Plainsboro, NJ, USA \\
+ORCID: 0009-0001-7856-8531}}
+
+\maketitle
+
+\begin{abstract}
+Modern enterprise cloud platforms increasingly orchestrate synchronous REST microservices alongside external Large Language Model (LLM) inference gateways, vector retrieval stores, and autonomous tool-calling APIs. Conventional circuit breakers and service-mesh outlier detectors evaluate endpoint health using local HTTP error ratios or uniform request counts. Consequently, they suffer from three critical failure modes in AI-native distributed topologies: (1) \textit{transitive dependency blindness}, wherein upstream orchestrators continue admitting costly inference requests after a downstream retrieval or model endpoint has entered an open fault state; (2) \textit{token-unit economics blindness}, wherein high-payload LLM prompts exhaust enterprise token-per-minute (TPM) quotas and induce cascading HTTP 429/503 stalls without tripping request-count thresholds; and (3) \textit{lock contention}, wherein synchronized sliding-window counters degrade tail latency under burst concurrency. This paper presents \textsc{DepGuard-Sync}, a non-blocking, dependency-aware, and token-budget circuit breaking architecture implemented via Aspect-Oriented Programming (AOP) in Java~21 and Spring Boot. \textsc{DepGuard-Sync} combines an in-memory directed dependency graph registry with a lock-free Compare-And-Swap (CAS) \texttt{AtomicReference} token-window state engine to enforce rolling TPM invariants and short-circuit unhealthy transitive call graphs prior to network I/O. Empirical evaluation across 500-request burst benchmarks demonstrates that \textsc{DepGuard-Sync} reduces $p_{99}$ tail latency from $293\text{--}312\,\text{ms}$ (unprotected REST, Resilience4j, and Istio outlier detection) to $24\,\text{ms}$ ($91.8\%$ reduction), achieves $0\,\text{ms}$ median ($p_{50}$) rejection latency across $91\%$ of excess burst calls, and enforces strict $10,000$-token concurrency invariants with zero race-condition overruns under $100$-thread contention.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Circuit Breaker, Microservices Resilience, Large Language Model Gateways, Lock-Free Algorithms, Token-Budget Governance, Tail Latency.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Enterprise cloud applications in regulated sectors---including public-sector citizen portals, banking, and healthcare---are rapidly integrating generative artificial intelligence (AI) capabilities into mission-critical microservice workflows. A typical Retrieval-Augmented Generation (RAG) or agentic inference request traverses an API gateway, an upstream orchestration microservice, a vector similarity database, and one or more external Large Language Model (LLM) endpoints. Unlike traditional stateless CRUD services whose execution latency is bounded within tens of milliseconds, LLM inference endpoints exhibit heavy-tailed latency distributions ($p_{99} > 250\text{--}3,000\,\text{ms}$), heterogeneous computational cost proportional to prompt and completion token counts, and strict provider-enforced Tokens-Per-Minute (TPM) rate limits.
+
+When a downstream vector store or LLM provider experiences transient degradation or quota exhaustion, conventional resilience mechanisms fail to contain the blast radius. Standard client-side libraries such as Resilience4j~\cite{resilience4j} and infrastructure-layer sidecars such as Istio Envoy outlier detection~\cite{istio} monitor local endpoint HTTP $5\text{xx}$ error rates or uniform request counts. Because an upstream orchestrator does not inspect the real-time health of transitive downstream nodes prior to dispatch, it continues accepting incoming traffic, spawning blocked worker threads, and consuming network sockets until downstream timeouts propagate backward. Furthermore, because LLM providers throttle on cumulative \textit{tokens} rather than HTTP request counts, sporadic high-token payloads can breach TPM quotas and trigger severe HTTP 429 cascades before consecutive failure counters ever reach a trip threshold.
+
+To address these architectural gaps, this paper introduces \textsc{DepGuard-Sync}, a pure-Java, zero-sidecar resilience framework designed specifically for AI-enabled distributed microservices. Specifically, this work makes three technical contributions:
+\begin{enumerate}
+    \item \textbf{Pre-Invocation Transitive Graph Short-Circuiting:} A lightweight directed dependency graph registry evaluated via an Aspect-Oriented Programming (AOP) interceptor (\texttt{@DepGuardProtected}) that verifies transitive downstream health prior to network dispatch.
+    \item \textbf{Lock-Free CAS Token-Window State Machine:} An immutable \texttt{TokenWindow} tuple managed via \texttt{AtomicReference.updateAndGet()} that atomically enforces rolling $60,000\,\text{ms}$ TPM budgets and circuit state transitions (\texttt{CLOSED} $\rightarrow$ \texttt{OPEN} $\rightarrow$ \texttt{HALF\_OPEN}) without mutex locking.
+    \item \textbf{Reproducible Head-to-Head Benchmarking:} A SHA-256 verified evaluation harness (\texttt{govguard-platform}) demonstrating $91.8\%$ $p_{99}$ tail-latency reduction and $0\%$ token-budget overrun under $100$-thread burst contention.
+\end{enumerate}
+
+\section{Related Work and Baseline Limitations}
+Fault isolation in distributed systems has evolved from Nygard's foundational circuit breaker pattern~\cite{nygard} to widespread production implementations in Netflix Hystrix, Resilience4j~\cite{resilience4j}, and service-mesh proxies such as Istio~\cite{istio}. While effective for homogeneous REST and gRPC workloads, existing approaches exhibit three structural limitations when applied to multi-tier LLM and cloud pipelines:
+
+\begin{itemize}
+    \item \textbf{Local-Only Fault Scope:} Resilience4j and Envoy outlier detection operate per outbound socket pool. When Service $A$ depends on Service $B$, which in turn depends on LLM Gateway $C$, an open circuit on $C$ does not prevent $A$ from admitting requests and holding thread-pool resources while awaiting $B$'s failure response.
+    \item \textbf{Uniform Request Accounting:} Token-bucket and sliding-window rate limiters~\cite{tokenbucket} treat each invocation as a unit cost ($\Delta c = 1$). In LLM inference gateways, payload cost varies across orders of magnitude ($10^1$ to $10^5$ tokens), causing unit-request limiters to either under-utilize capacity or permit severe TPM quota violations.
+    \item \textbf{Synchronization Contention Under Burst Load:} Naive implementations of rolling-window token counters rely on coarse-grained \texttt{synchronized} blocks or reentrant locks to check window expiration and increment token totals atomically. Under high thread contention, lock acquisition introduces queuing jitter directly into the critical request path.
+\end{itemize}
+
+\section{System Architecture and Mathematical Model}
+
+\subsection{Directed Dependency Graph Topology}
+We model a distributed microservice and AI gateway deployment as a directed graph $G = (V, E)$, where each vertex $v \in V$ represents a logical service or inference endpoint identified by \texttt{serviceId}, and each directed edge $(u, v) \in E$ indicates that upstream service $u$ synchronously invokes downstream dependency $v$.
+
+Each vertex $v \in V$ maintains an independent state tuple:
+\begin{equation}
+\Sigma_v = \langle S_v, f_v, t^{\text{open}}_v, W_v, B^{\max}_v, \theta_v, \Delta_{\text{open}} \rangle
+\end{equation}
+where $S_v \in \{\textsc{Closed}, \textsc{Open}, \textsc{HalfOpen}\}$ denotes the circuit breaker state, $f_v \in \mathbb{Z}_{\ge 0}$ tracks consecutive invocation failures, $t^{\text{open}}_v$ records the epoch timestamp at which $S_v$ transitioned to \textsc{Open}, $W_v = (t^{\text{start}}_v, c_v)$ is an immutable rolling token-window record, $B^{\max}_v$ is the maximum permitted tokens per $60,000\,\text{ms}$ window, $\theta_v$ is the consecutive failure trip threshold, and $\Delta_{\text{open}}$ is the cool-down recovery interval.
+
+\subsection{Pre-Invocation Transitive Path Health Verification}
+When an incoming request with estimated token cost $e_{\text{req}}$ arrives at an entry vertex $u \in V$, the \texttt{DepGuardAspect} AOP interceptor executes a pre-invocation traversal over the reachable subgraph $R(u) = \{v \in V \mid u \xrightarrow{*} v\}$ using depth-first search with a thread-local visited set to guarantee termination in $O(|V| + |E|)$ time even in the presence of cyclic service references.
+
+The transitive path health predicate $\mathcal{H}(u, e_{\text{req}})$ evaluates to \textsc{True} if and only if:
+\begin{equation}
+\mathcal{H}(u, e_{\text{req}}) = \left( \bigwedge_{v \in R(u) \setminus \{u\}} \text{IsAvailable}(v, t_{\text{now}}) \right) \land \text{TryAcquire}(u, e_{\text{req}}, t_{\text{now}})
+\end{equation}
+where $\text{IsAvailable}(v, t_{\text{now}})$ holds iff $S_v \neq \textsc{Open}$ or $(t_{\text{now}} - t^{\text{open}}_v) \ge \Delta_{\text{open}}$. If any transitive downstream dependency $v \in R(u)$ is unavailable, $\mathcal{H}(u, e_{\text{req}})$ short-circuits immediately in memory without allocating downstream network I/O.
+
+\subsection{Lock-Free Compare-And-Swap (CAS) Token Window}
+
+To eliminate mutex contention during concurrent burst arrivals, \textsc{DepGuard-Sync} encapsulates the rolling window $W_u = (t^{\text{start}}u, c_u)$ inside a Java \texttt{AtomicReference}. Upon invocation of $\text{TryAcquire}(u, e{\text{req}}, t_{\text{now}})$, the state transition function $\Phi(W_u, e_{\text{req}}, t_{\text{now}})$ executes via an atomic hardware Compare-And-Swap loop (\texttt{updateAndGet}). First, the active window baseline $(t', c')$ is normalized: if $t_{\text{now}} - t^{\text{start}}u \ge 60,000,\text{ms}$, then $(t', c') = (t{\text{now}}, 0)$; otherwise, $(t', c') = (t^{\text{start}}u, c_u)$. Second, the admission invariant $c' + e{\text{req}} \le B^{\max}u$ is evaluated atomically:
+\begin{equation}
+W^{\text{next}}u = \begin{cases}
+(t', c' + e{\text{req}}) & \text{if } c' + e{\text{req}} \le B^{\max}u \quad (\text{Admitted}) \
+(t', c') & \text{if } c' + e{\text{req}} > B^{\max}u \quad (\text{Rejected})
+\end{cases}
+\end{equation}
+Because window expiration reset $(t{\text{now}}, 0)$ and token admission $(t', c' + e_{\text{req}})$ occur within a single atomic reference swap, no two concurrent threads can simultaneously reset a boundary window or exceed $B^{\max}u$. When $c' + e{\text{req}} > B^{\max}_u$, the breaker atomically transitions $S_u \leftarrow \textsc{Open}$ and rejects the call in sub-millisecond time.
+\end{document}
