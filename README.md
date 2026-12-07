@@ -2,10 +2,10 @@
 
 **Dependency-Aware and Lock-Free Token-Budget Circuit Breaking for Distributed Microservices and Enterprise LLM Gateways**
 
-* **Author & Principal Architect:** Ezhilarasan Chandrasekaran ([ORCID: 0009-0001-7856-8531](https://orcid.org))
+* **Author & Principal Architect:** Ezhilarasan Chandrasekaran ((https://orcid.org//0009-0001-7856-8531))
 * **Patent Status:** Patent Pending — U.S. Provisional Patent Application No. **64/213,679** (Filed Dec. 7, 2026)
 * **License:** Apache License 2.0 (`LICENSE`)
-* **IEEE Manuscript:** [`paper1/DepGuard_Sync_IEEE_CameraReady.pdf`](paper1/DepGuard_Sync_IEEE_CameraReady.pdf)
+* **IEEE Manuscript:** [`paper1/DepGuard_Sync_IEEE_CameraReady.pdf`](./paper1/DepGuard_Sync_IEEE_CameraReady.pdf)
 
 ---
 
