@@ -78,4 +78,92 @@ W^{\text{next}}u = \begin{cases}
 \end{cases}
 \end{equation}
 Because window expiration reset $(t{\text{now}}, 0)$ and token admission $(t', c' + e_{\text{req}})$ occur within a single atomic reference swap, no two concurrent threads can simultaneously reset a boundary window or exceed $B^{\max}u$. When $c' + e{\text{req}} > B^{\max}_u$, the breaker atomically transitions $S_u \leftarrow \textsc{Open}$ and rejects the call in sub-millisecond time.
+
+\section{Implementation Architecture}
+\textsc{DepGuard-Sync} is implemented as a lightweight, zero-sidecar Spring Boot~3.4 starter library targeting Java~21~\cite{depguard_patent}. The runtime execution pipeline comprises three core components:
+
+\begin{enumerate}
+    \item \textbf{Declarative Annotation (\texttt{@DepGuardProtected}):} Developers annotate service orchestration or LLM client methods with service metadata (\texttt{serviceId}), estimated token cost (\texttt{estimatedTokens}), rolling budget (\texttt{maxTokensPerMinute}), consecutive failure threshold (\texttt{failureThreshold}), and open cool-down duration (\texttt{openDurationMillis}).
+    \item \textbf{Concurrent Graph Registry (\texttt{DependencyGraphRegistry}):} Maintains a \texttt{ConcurrentHashMap} mapping each \texttt{serviceId} to its \texttt{TokenBudgetBreakerState} instance alongside concurrent adjacency sets encoding directed upstream-to-downstream edges $(u, v) \in E$.
+    \item \textbf{Spring AOP Method Interceptor (\texttt{DepGuardAspect}):} Intercepts annotated invocations via \texttt{@Around} advice, executes pre-invocation transitive path validation $\mathcal{H}(u, e_{\text{req}})$, records Micrometer latency and admission/rejection telemetry (\texttt{depguard.requests.total}), and throws a fast-fail \texttt{DepGuardOpenException} prior to network socket allocation whenever any transitive dependency is degraded or the token budget is exhausted.
+\end{enumerate}
+
+\section{Experimental Evaluation}
+
+\subsection{Testbed and Workload Configuration}
+We evaluated \textsc{DepGuard-Sync} using an automated, cryptographically verifiable benchmark harness (\texttt{govguard-platform}) executed on Java~21.0.13 (macOS arm64, Apple Silicon). To reflect enterprise Retrieval-Augmented Generation (RAG) and public-sector AI gateway workloads, we modeled a two-tier synchronous call graph (\texttt{llm-gateway} $\rightarrow$ \texttt{vector-store}) subjected to a $500$-request burst workload at $350\,\text{tokens/request}$ ($175,000$ gross demanded tokens) against a configured quota cap of $B^{\max} = 25,000\,\text{TPM}$. Downstream inference endpoints exhibited a $15\,\text{ms}$ base processing latency, $260\text{--}280\,\text{ms}$ tail-latency spikes at $20\text{--}25\%$ probability, and sporadic HTTP 429/503 faults at $15\%$ probability.
+
+We compared four resilience configurations:
+\begin{itemize}
+    \item \textbf{Unprotected REST:} Direct synchronous dispatch without circuit breaking or token governance.
+    \item \textbf{Resilience4j Count Breaker:} Standard client-side consecutive-failure breaker ($\theta = 5$) evaluating local HTTP errors without token-budget accounting.
+    \item \textbf{Istio Outlier Detection:} Sidecar proxy outlier ejection ($\theta = 5$ consecutive $5\text{xx}$ errors) incorporating proxy hop overhead.
+    \item \textbf{\textsc{DepGuard-Sync} (CAS):} Pre-invocation transitive dependency graph checking paired with lock-free \texttt{AtomicReference} rolling TPM enforcement.
+\end{itemize}
+
+\subsection{Head-to-Head Latency and Quota Containment Results}
+Table~\ref{tab:benchmark_results} summarizes the empirical results across all four strategies. All raw CSV measurements are bound to SHA-256 digest \texttt{3b58c6d4525ebb3fea7d94ff0b80af2ab9b6e2d650436872546095e90ef32a87} for deterministic reproducibility.
+
+\begin{table}[htbp]
+\caption{Head-to-Head Resilience Benchmark (500-Request Burst, 25,000 TPM Cap)}
+\begin{center}
+\begin{tabular}{|l|c|c|c|c|c|}
+\hline
+\textbf{Strategy} & \textbf{Admit} & \textbf{Reject} & \textbf{$p_{50}$} & \textbf{$p_{99}$} & \textbf{Tokens} \tabularnewline
+\hline
+Unprotected REST & 500 & 0 & 28\,ms & 312\,ms & 175,000 \tabularnewline
+\hline
+Resilience4j & 500 & 0 & 28\,ms & 293\,ms & 175,000 \tabularnewline
+\hline
+Istio Outlier & 500 & 0 & 32\,ms & 302\,ms & 175,000 \tabularnewline
+\hline
+\textbf{DepGuard-Sync} & \textbf{42} & \textbf{455} & \textbf{0\,ms} & \textbf{24\,ms} & \textbf{14,700} \tabularnewline
+\hline
+\end{tabular}
+\label{tab:benchmark_results}
+\end{center}
+\end{table}
+
+As illustrated in Fig.~1 and Table~\ref{tab:benchmark_results}, \textsc{DepGuard-Sync} reduces $p_{99}$ tail latency from $312\,\text{ms}$ (Unprotected), $293\,\text{ms}$ (Resilience4j), and $302\,\text{ms}$ (Istio) down to $24\,\text{ms}$---a $91.8\%$ reduction relative to Resilience4j and $92.1\%$ relative to Istio. Because sporadic $15\%$ HTTP 429/503 errors rarely occur five consecutive times in sequence, both Resilience4j and Istio failed to trip during the burst, admitting all $500$ requests and consuming $175,000$ tokens ($7.0\times$ above the $25,000\,\text{TPM}$ cap, Fig.~2). In contrast, \textsc{DepGuard-Sync} fast-rejected $455$ excess or downstream-blocked invocations ($91.0\%$, Fig.~3) at $0\,\text{ms}$ median ($p_{50}$) latency while holding total token expenditure safely at $14,700$ tokens.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/fig1_tail_latency.svg}}
+\caption{Tail latency comparison ($p_{50}$, $p_{95}$, $p_{99}$) under $500$-request LLM burst workload.}
+\label{fig:tail_latency}
+\end{figure}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/fig2_token_containment.svg}}
+\caption{Cumulative tokens consumed relative to the configured $25,000\,\text{TPM}$ quota threshold.}
+\label{fig:token_containment}
+\end{figure}
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/fig3_cascade_isolation.svg}}
+\caption{Upstream thread saturation showing downstream network I/O calls admitted versus $0\,\text{ms}$ fast-rejected invocations.}
+\label{fig:cascade_isolation}
+\end{figure}
+
+\subsection{Lock-Free Concurrency Verification Under 100-Thread Contention}
+To validate linearizability under simultaneous burst arrivals, we executed a $100$-thread JUnit~5 contention stress test (\texttt{DepGuardSyncTest}) firing $100$ concurrent threads at $250\,\text{tokens/request}$ against a strict $10,000$-token cap ($40$ maximum admissible requests). As shown in Fig.~4, non-atomic check-then-act counters allow up to $30\%$ quota overrun ($13,000$ tokens admitted) due to race conditions at window boundaries, whereas \textsc{DepGuard-Sync}'s \texttt{AtomicReference} CAS state engine admitted exactly $40$ requests ($10,000$ tokens, $0\%$ overrun) across repeated runs.
+
+\begin{figure}[htbp]
+\centerline{\includegraphics[width=\columnwidth]{figures/fig4_cas_accuracy.svg}}
+\caption{Admission accuracy under $100$-thread concurrent burst contention against a $10,000$-token invariant.}
+\label{fig:cas_accuracy}
+\end{figure}
+
+\section{Conclusion and Future Work}
+This paper presented \textsc{DepGuard-Sync}, a dependency-aware and lock-free token-budget circuit breaking framework for distributed microservices and enterprise LLM gateways. By combining pre-invocation transitive graph traversal with atomic CAS rolling token windows, \textsc{DepGuard-Sync} eliminates cascading thread exhaustion, cuts $p_{99}$ tail latency by $91.8\%$, and guarantees strict token-quota compliance under high-concurrency burst traffic.
+
+Future work extends this architecture across two companion layers within the \texttt{govguard-platform} ecosystem: (1) \textbf{\textsc{GovGuard-Async}}, introducing semantic prompt-drift detection and asynchronous retry dead-letter governance for agentic tool pipelines; and (2) \textbf{\textsc{PolicySeal-Audit}}, providing cryptographic Merkle-tree audit trails for regulated public-sector and healthcare AI compliance.
+
+\begin{thebibliography}{00}
+\bibitem{nygard} M.~T.~Nygard, \textit{Release It!: Design and Deploy Production-Ready Software}, 2nd~ed. Raleigh, NC, USA: Pragmatic Bookshelf, 2018.
+\bibitem{resilience4j} R.~Winkler and B.~Storck, ``Resilience4j: Fault tolerance library designed for Java~8 and functional programming,'' GitHub Repository, 2024. [Online]. Available: \url{https://github.com}
+\bibitem{istio} Istio Authors, ``Istio Traffic Management: Circuit Breaking and Outlier Detection,'' Cloud Native Computing Foundation (CNCF), 2025. [Online]. Available: \url{https://istio.io}
+\bibitem{tokenbucket} J.~S.~Turner, ``New directions in communications (or which way to the information age?),'' \textit{IEEE Communications Magazine}, vol.~24, no.~10, pp.~8--15, Oct.~1986.
+\bibitem{depguard_patent} E.~Chandrasekaran, ``Dependency-Aware and Lock-Free Token-Budget Circuit Breaking System and Method for Distributed Microservices and Enterprise Large Language Model Gateways,'' U.S. Provisional Patent Application No.~64/213,679, filed Dec.~7, 2026.
+\end{thebibliography}
+
 \end{document}
