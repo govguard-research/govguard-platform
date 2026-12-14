@@ -22,5 +22,6 @@
     <modules>
         <module>depguard-sync</module>
         <module>benchmark-harness</module>
+        <module>sla-canary-engine</module>
     </modules>
 </project>

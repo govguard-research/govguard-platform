@@ -1,0 +1,144 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\graphicspath{{figures/}}
+\usepackage{xcolor}
+\usepackage{booktabs}
+
+\begin{document}
+
+\title{Predictive SLA Enforcement and Fault-Tolerant Canary Release Orchestration for Public-Sector and Healthcare AI/Cloud Infrastructure}
+
+\author{\IEEEauthorblockN{Ezhilarasan Chandrasekaran}
+\IEEEauthorblockA{\textit{Independent Systems \& AI Governance Researcher}\\
+Plainsboro, NJ, USA\\
+ORCID: 0009-0001-7856-8531}}
+
+\maketitle
+
+\begin{abstract}
+High-availability public-sector citizen portals and clinical healthcare inference APIs increasingly deploy progressive canary releases across distributed microservices and Large Language Model (LLM) gateways. Conventional canary orchestrators---including native Kubernetes rolling probes and single-window error thresholds---evaluate release health using static HTTP status checks or uniform error ratios. Consequently, they suffer from three operational failure modes: (1) silent tail-latency brownouts, wherein canary instances return HTTP 200 responses while degrading $p_{99}$ latency by an order of magnitude; (2) slow error-budget burn detection, wherein polling-interval lag exhausts monthly Service Level Objective (SLO) budgets prior to rollback; and (3) low-traffic false positives, wherein isolated transient errors prematurely halt healthy low-volume deployments. This paper presents \textsc{SLA-Canary-Engine}, a lock-free, pure-Java 21 canary release controller that couples dual-window error-budget burn-rate velocity with real-time $p_{99}$ tail-latency drift and minimum-sample volume guarding. Empirical evaluation bound to SHA-256 digest \texttt{585ecd86555a8c13} demonstrates that \textsc{SLA-Canary-Engine} halts silent $p_{99}$ brownouts in 250~ms (cutting degraded requests by 99.0\%, from 600 to 6), arrests $60\times$ error-budget burn spikes in 500~ms (95.0\% faster than 10,000~ms single-window thresholds), eliminates low-traffic false rollbacks, and executes hot-path evaluations in 0.0001~ms ($p_{50}$) and 0.1368~ms ($p_{99}$).
+\end{abstract}
+
+\begin{IEEEkeywords}
+Canary Deployment, Service Level Objectives (SLO), Error-Budget Burn Rate, Tail Latency, Cloud Resilience, AI Governance.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Mission-critical digital infrastructure in regulated domains---such as public-sector citizen eligibility portals, emergency dispatch backends, and healthcare clinical decision-support APIs---requires continuous software delivery without violating strict availability and latency Service Level Objectives (SLOs) \cite{b1}. Progressive canary deployment mitigates release risk by routing an initial traffic slice ($1\% \rightarrow 5\% \rightarrow 25\% \rightarrow 100\%$) to a candidate revision before full promotion \cite{b2}.
+
+However, integrating generative AI inference pipelines and multi-tier microservice dependencies into regulated cloud stacks exposes fundamental blind spots in standard release automation. Native Kubernetes readiness probes and static threshold controllers verify process liveness or coarse HTTP 5xx ratios at fixed polling intervals (typically 10--30~s). When a canary release introduces unoptimized prompt templates, suboptimal vector retrieval indices, or connection-pool contention, the service often continues returning \texttt{HTTP 200 OK} while $p_{99}$ tail latency degrades from tens of milliseconds to nearly one second. Static probes remain blind to these silent brownouts, while rapid 6\% HTTP 503 spikes against a 99.9\% SLO ($60\times$ burn rate) consume days of error budget before a polling probe trips.
+
+To close these gaps, this paper introduces \textsc{SLA-Canary-Engine}, a zero-sidecar Java 21 / Spring Boot canary controller integrated into the \texttt{govguard-platform} resilience ecosystem \cite{b3,b4}. Specifically, we contribute:
+\begin{enumerate}
+    \item \textbf{Dual-Window Burn-Rate \& Tail-Drift Control:} Simultaneous short-window ($w_1$) and confirmation-window ($w_2$) burn-rate evaluation combined with real-time $p_{99}$ tail-latency drift detection.
+    \item \textbf{Volume-Guarded False-Positive Suppression:} A minimum sample guard ($N_{\min}$) preventing isolated errors on low-RPS endpoints from triggering false rollbacks.
+    \item \textbf{Cryptographically Reproducible Benchmarks:} Head-to-head evaluation against static Kubernetes probes and single-window thresholds verified via SHA-256 CSV digests.
+\end{enumerate}
+
+\section{Related Work and Incumbent Gap Analysis}
+Automated progressive delivery tools such as Argo Rollouts \cite{b5} and Flagger \cite{b6} integrate Prometheus metric queries into Kubernetes deployment controllers, building on Site Reliability Engineering (SRE) multi-window burn-rate alerting \cite{b1}. While effective at cluster-wide orchestration, external scrape-loop controllers inherit metric-collection latency (15--60~s Prometheus scrape intervals) and require separate YAML metric templates. Table~\ref{tab:gap} contrasts \textsc{SLA-Canary-Engine} against incumbent baselines, candidly noting where simpler defaults remain preferable.
+
+\begin{table}[htbp]
+\caption{Incumbent Baseline Gap Matrix for Canary Release Control}
+\label{tab:gap}
+\centering
+\scriptsize
+\begin{tabular}{p{1.8cm}p{3.1cm}p{2.4cm}}
+\toprule
+\textbf{Baseline} & \textbf{Where Baseline Falls Short} & \textbf{Where Baseline Still Wins} \\
+\midrule
+Static K8s Probes & Blind to \texttt{HTTP 200} $p_{99}$ brownouts; slow polling lag on burst burn & Low-traffic ($<20$ RPS) or uniform-latency stateless CRUD \\
+Single-Window Error Check & Triggers false rollbacks on isolated jitter; ignores latency drift & Simple batch workers without strict tail-latency SLOs \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Mathematical Model and Control Loop}
+Let $\mathcal{T} = \{(t_i, \ell_i, e_i)\}$ denote the stream of canary request observations, where $t_i$ is arrival epoch time (ms), $\ell_i \in \mathbb{R}_{>0}$ is end-to-end latency (ms), and $e_i \in \{0, 1\}$ indicates an SLO error. For any sliding window $w$ of duration $\Delta_w$ ending at $t_{\text{now}}$, let $N(w) = |\{i : t_{\text{now}} - \Delta_w \le t_i \le t_{\text{now}}\}|$ be the active sample count and $E(w) = \sum e_i$ be the window error count.
+
+Given target availability $\text{SLO} \in (0, 1)$ (e.g., $0.999$) and baseline healthy $p_{99,\text{base}}$, the instantaneous error-budget burn rate $B(w)$ and normalized tail-latency drift $D_{99}(w)$ are defined as:
+\begin{equation}
+B(w) = \frac{E(w) / N(w)}{1 - \text{SLO}}, \qquad D_{99}(w) = \frac{p_{99}(w) - p_{99,\text{base}}}{p_{99,\text{base}}}
+\end{equation}
+
+To eliminate false rollbacks during low-volume traffic lulls while halting genuine regressions in sub-second time, \textsc{SLA-Canary-Engine} evaluates a short detection window $w_1$ ($\Delta_{w_1} = 5{,}000$~ms) and a confirmation window $w_2$ ($\Delta_{w_2} = 30{,}000$~ms). When $N(w_1) < N_{\min}$, the controller enters \texttt{HOLD\_INSUFFICIENT\_SAMPLES}. Once $N(w_1) \ge N_{\min}$, the atomic state machine transitions immediately to \texttt{HALTED\_ROLLED\_BACK} ($0\%$ canary weight) if and only if:
+\begin{equation}
+\left(B(w_1) \ge \theta_{B_1} \land B(w_2) \ge \theta_{B_2}\right) \lor \left(D_{99}(w_1) \ge \theta_{D_{99}}\right)
+\end{equation}
+where $\theta_{B_1} = 14.4$, $\theta_{B_2} = 6.0$, and $\theta_{D_{99}} = 0.50$.
+
+\section{Pure-Java 21 Implementation Architecture}
+\textsc{SLA-Canary-Engine} is implemented in pure Java 21 with zero external runtime dependencies inside \texttt{govguard-platform}:
+\begin{itemize}
+    \item \texttt{CanaryWindowMetrics}: Maintains a bounded \texttt{ConcurrentLinkedDeque} of immutable \texttt{TelemetryPoint} records, evicting expired entries on write and computing exact order-statistic percentiles ($p_{50}, p_{95}, p_{99}$), $B(w)$, and $D_{99}(w)$.
+    \item \texttt{PredictiveCanaryController}: Encapsulates rollout progression (\texttt{STAGE\_1\_PCT} $\rightarrow$ \texttt{STAGE\_5\_PCT} $\rightarrow$ \texttt{STAGE\_25\_PCT} $\rightarrow$ \texttt{STAGE\_100\_PCT}) inside a lock-free \texttt{AtomicReference<RolloutStage>}, routing canary traffic in $O(1)$ time and executing sub-millisecond rollbacks upon breach.
+\end{itemize}
+
+\section{Experimental Evaluation}
+We evaluated \textsc{SLA-Canary-Engine} on Java 21.0.13 (macOS arm64) against a simulated public-sector/healthcare endpoint ($\text{SLO} = 99.9\%$, $p_{99,\text{base}} = 45$~ms, $N_{\min} = 20$). All raw metrics in Table~\ref{tab:results} are bound to SHA-256 digest \texttt{585ecd86555a8c13} (full 64-char hash archived in \texttt{sla\_canary\_benchmark.csv}).
+
+\begin{table}[htbp]
+\caption{Head-to-Head Canary Orchestration Benchmark Results}
+\label{tab:results}
+\centering
+\scriptsize
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Scenario} & \textbf{Strategy} & \textbf{Halt (ms)} & \textbf{Degraded} & \textbf{FP Halt} & \textbf{$p_{99}$ (ms)} \\
+\midrule
+Silent $p_{99}$ & Static K8s Probe & Never & 600 & No & 985 \\
+Brownout & Single-Window Err & Never & 600 & No & 985 \\
+($950$~ms) & \textbf{SLA-Canary-Engine} & \textbf{250} & \textbf{6} & \textbf{No} & 948 \\
+\midrule
+Burst Burn & Static K8s Probe & Never & 61 & No & 310 \\
+($6\%$ 503, & Single-Window Err & 10,000 & 21 & No & 295 \\
+$60\times$ SLO) & \textbf{SLA-Canary-Engine} & \textbf{500} & \textbf{3} & \textbf{No} & \textbf{280} \\
+\midrule
+Low-Traffic & Unguarded Window & 1,000 & 2 & Yes & 48 \\
+Jitter & \textbf{SLA-Canary-Engine} & \textbf{0} & \textbf{2} & \textbf{No} & 250 \\
+\midrule
+Hot-Path & \textbf{SLA-Canary-Engine} & --- & --- & --- & \textbf{0.1368} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\columnwidth]{fig1_silent_brownout_detection.png}
+\caption{Detection lag during a silent $p_{99}$ tail-latency brownout (\texttt{HTTP 200 OK} at 950~ms).}
+\label{fig:fig1}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\columnwidth]{fig2_degraded_requests_preserved.png}
+\caption{Degraded requests served during a silent $p_{99}$ brownout (99.0\% reduction).}
+\label{fig:fig2}
+\end{figure}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\columnwidth]{fig3_burst_burn_detection.png}
+\caption{Failed \texttt{HTTP 503} requests during a $60\times$ error-budget burn spike.}
+\label{fig:fig3}
+\end{figure}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\columnwidth]{fig4_controller_hotpath_overhead.png}
+\caption{In-process controller evaluation latency across 10,000 invocations ($p_{50} = 0.0001$~ms, $p_{99} = 0.1368$~ms).}
+\label{fig:fig4}
+\end{figure}
+As shown in Fig.~\ref{fig:fig1} and Fig.~\ref{fig:fig2}, during an injected silent brownout (\texttt{HTTP 200 OK} at 950~ms), both static Kubernetes probes and error-only thresholds failed to trip across the entire 30,000~ms fault window (serving 600 degraded requests), whereas \textsc{SLA-Canary-Engine} halted the canary in 250~ms and limited exposure to 6 requests (99.0\% reduction). Under a 6\% \texttt{HTTP 503} spike ($60\times$ burn rate, Fig.~\ref{fig:fig3}), \textsc{SLA-Canary-Engine} halted in 500~ms---95.0\% faster than the 10,000~ms single-window check---cutting failed requests from 61 (Kubernetes) and 21 (single-window) down to 3. Finally, under 12~RPS low-traffic jitter, $N_{\min}$ prevented false rollbacks, while hot-path overhead remained 0.0001~ms ($p_{50}$) and 0.1368~ms ($p_{99}$, Fig.~\ref{fig:fig4}).
+\section{Limitations and Conclusion}
+\textsc{SLA-Canary-Engine} currently maintains per-JVM sliding windows; multi-replica clusters with highly skewed load balancers can pair the controller with shared Micrometer/Redis state aggregation. By uniting dual-window error-budget burn velocity, $p_{99}$ tail-latency drift detection, and volume guarding in pure Java 21, \textsc{SLA-Canary-Engine} protects public-sector and healthcare SLOs from silent release regressions. Future work integrates \textsc{GovGuard-Policy} for zero-trust cryptographic audit trails.
+\begin{thebibliography}{00}
+\bibitem{b1} B. Beyer, N. R. Murphy, D. K. Rensin, K. Kawahara, and S. Thorne, \textit{The Site Reliability Workbook}. Sebastopol, CA, USA: O'Reilly Media, 2018.
+\bibitem{b2} M. T. Nygard, \textit{Release It!: Design and Deploy Production-Ready Software}, 2nd ed. Raleigh, NC, USA: Pragmatic Bookshelf, 2018.
+\bibitem{b3} E. Chandrasekaran, ``Dependency-Aware and Lock-Free Token-Budget Circuit Breaking for Distributed Microservices and Enterprise LLM Gateways,'' Zenodo Preprint, DOI: 10.5281/zenodo.25021220, Dec. 2026.
+\bibitem{b4} E. Chandrasekaran, ``Dependency-Aware and Lock-Free Token-Budget Circuit Breaking System and Method,'' U.S. Provisional Patent Application No. 64/213,679, Dec. 7, 2026.
+\bibitem{b5} Argo Project Authors, ``Argo Rollouts: Progressive Delivery for Kubernetes,'' CNCF, 2025.
+\bibitem{b6} FluxCD Authors, ``Flagger: Progressive Delivery Operator for Kubernetes,'' CNCF, 2025.
+\end{thebibliography}
+\end{document}

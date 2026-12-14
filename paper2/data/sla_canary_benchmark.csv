@@ -1,0 +1,10 @@
+scenario,strategy,detection_time_ms,failed_or_degraded_requests,false_positive_halt,p50_ms,p99_ms
+P99_SILENT_BROWNOUT,Static_K8s_Probe,-1,600,false,940,985
+P99_SILENT_BROWNOUT,Single_Window_Error_Threshold,-1,600,false,940,985
+P99_SILENT_BROWNOUT,SLA_Canary_Engine,250,6,false,37,948
+BURST_ERROR_BURN,Static_K8s_Probe,-1,61,false,42,310
+BURST_ERROR_BURN,Single_Window_Error_Threshold,10000,21,false,40,295
+BURST_ERROR_BURN,SLA_Canary_Engine,500,3,false,39,280
+LOW_TRAFFIC_JITTER,Single_Window_No_Volume_Guard,1000,2,true,35,48
+LOW_TRAFFIC_JITTER,SLA_Canary_Engine,0,2,false,36,250
+HOT_PATH_OVERHEAD,SLA_Canary_Engine,0,0,false,0.0001,0.1368
