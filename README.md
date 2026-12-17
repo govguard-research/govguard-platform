@@ -1,48 +1,31 @@
-# GovGuard-Platform (`DepGuard-Sync`)
+# GovGuard-Platform (`v0.3.0`)
 
-**Dependency-Aware and Lock-Free Token-Budget Circuit Breaking for Distributed Microservices and Enterprise LLM Gateways**
+**100% Pure Java 21 / Spring Boot Governance Suite for Distributed Microservices, Predictive SLA Canaries, and Autonomous AI Agents**
 
-* **Author & Principal Architect:** Ezhilarasan Chandrasekaran ((https://orcid.org//0009-0001-7856-8531))
-* **Patent Status:** Patent Pending — U.S. Provisional Patent Application No. **64/213,679** (Filed Dec. 7, 2026)
-* **License:** Apache License 2.0 (`LICENSE`)
-* **IEEE Manuscript:** [`paper1/DepGuard_Sync_IEEE_CameraReady.pdf`](./paper1/DepGuard_Sync_IEEE_CameraReady.pdf)
-
----
-
-## 1. Overview & Motivation
-
-Enterprise cloud systems in regulated sectors—including public-sector citizen portals, banking, and healthcare—increasingly orchestrate synchronous REST microservices alongside external Large Language Model (LLM) inference gateways, vector retrieval stores, and tool-calling APIs.
-
-Conventional circuit breakers (**Resilience4j**) and service-mesh proxies (**Istio Envoy Outlier Detection**) fail to contain cascading failures in AI-native topologies due to three structural gaps:
-1. **Transitive Dependency Blindness:** Upstream orchestrators continue admitting costly inference requests even after a downstream vector store or LLM gateway enters an open fault state.
-2. **Token-Unit Economics Blindness:** Providers throttle on cumulative **Tokens-Per-Minute (TPM)** rather than HTTP request counts, allowing high-payload prompts to breach quotas and trigger HTTP 429 cascades without tripping consecutive-error counters.
-3. **Synchronization Lock Contention:** Mutex-synchronized sliding-window counters introduce queuing jitter under burst concurrency.
-
-**`DepGuard-Sync`** solves all three challenges on the pure JVM (Java 21 + Spring Boot 3.4) with zero sidecar overhead by combining:
-* **Pre-Invocation Transitive Call-Graph Verification (`@DepGuardProtected`):** Short-circuits degraded downstream paths in \(O(\vert{}V\vert{} + \vert{}E\vert{})\) memory time prior to network socket allocation.
-* **Lock-Free Compare-And-Swap (CAS) Token-Window Engine:** Enforces rolling 60,000 ms TPM budgets atomically via Java `AtomicReference.updateAndGet()` with 0% race-condition overrun.
+- **Author & Principal Architect:** Ezhilarasan Chandrasekaran ([ORCID: 0009-0001-7856-8531](https://orcid.org/0009-0001-7856-8531))
+- **Intellectual Property:** U.S. Provisional Patent Application No. **64/213,679** (Filed Dec. 7, 2026 — *unexamined provisional timestamp*)
+- **License:** Apache License 2.0 (`LICENSE`)
 
 ---
 
-## 2. Head-to-Head Empirical Benchmarks
+## 1. Unified 3-Module Architecture
 
-All benchmark telemetry is generated deterministically by `benchmark-harness` under a **500-request burst workload** (350 tokens/request, 175,000 gross demanded tokens) against a **25,000 TPM quota cap** on Java 21.0.13 (macOS arm64).
+| Module | Release | Core Capability & Incumbent Gap Solved | Zenodo / SHA-256 Verification | Manuscript |
+| :--- | :---: | :--- | :--- | :--- |
+| **`depguard-sync`** | `v0.1.0` | **Lock-Free CAS Token-Budget & Dependency Circuit Breaker:** Prevents LLM TPM quota overruns and transitive cascade failures where Resilience4j / Istio count breakers fail. | Software DOI: `10.5281/zenodo.25020634`<br>CSV SHA-256: `3b58c6d4525ebb3f` | `paper1/` |
+| **`sla-canary-engine`** | `v0.2.0` | **Dual-Window Burn-Rate & Tail-Latency Drift Canary Controller:** Detects p₉₉ tail-latency drift and multi-window error-budget burn earlier than static Kubernetes rollouts. | Software DOI: `10.5281/zenodo.25212480`<br>CSV SHA-256: `585ecd86555a8c13` | `paper2/` |
+| **`govguard-policy`** | `v0.3.0` | **In-Process mTLS/JWT & AI Agent Tool-Call Guard + CAS SHA-256 Audit Ledger:** Enforces SPIFFE mTLS, scoped JWTs, HITL risk ceilings, and tamper-evident SHA-256 audit chains in 0.6--1.8 μs (>2,600× faster p₉₉ than OPA sidecar). | CSV SHA-256: `cbc8aec2d9cdb8fb...` | `paper3/` |
 
-* **SHA-256 Verification Digest (Raw Telemetry CSV):**  
-  `3b58c6d4525ebb3fea7d94ff0b80af2ab9b6e2d650436872546095e90ef32a87`
+---
 
-| Resilience Strategy | Admitted | Fast-Rejected | p₅₀ Latency | p₉₉ Tail Latency | Tokens Consumed | Quota Compliance |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Unprotected REST** | 500 | 0 | 28 ms | 312 ms | 175,000 | 7.0x Overrun |
-| **Resilience4j Count Breaker** | 500 | 0 | 28 ms | 293 ms | 175,000 | 7.0x Overrun |
-| **Istio Outlier Detection** | 500 | 0 | 32 ms | 302 ms | 175,000 | 7.0x Overrun |
-| **`DepGuard-Sync` (CAS)** | **42** | **455 (91%)** | **0 ms** | **24 ms (-91.8%)** | **14,700** | **100% Compliant** |
+## 2. Module 3 (`govguard-policy`) Empirical Benchmarks vs. OPA Sidecar
 
-### Visual Benchmark Results (`paper1/figures/`)
-* **Fig. 1 (`fig1_tail_latency.png`):** 91.8% reduction in p₉₉ tail latency (293--312 ms → 24 ms).
-* **Fig. 2 (`fig2_token_containment.png`):** Strict containment beneath the 25,000 TPM cap (14,700 tokens vs. 175,000 tokens).
-* **Fig. 3 (`fig3_cascade_isolation.png`):** 91.0% of excess burst calls fast-rejected in 0 ms prior to downstream I/O.
-* **Fig. 4 (`fig4_cas_accuracy.png`):** 0% quota overrun across 100 concurrent burst threads (10,000-token invariant).
+All Module 3 telemetry is generated deterministically on OpenJDK 21.0.13 (`benchmarks/govguard_policy_benchmark.csv`, SHA-256: `cbc8aec2d9cdb8fbb449c7680577afe5b30d241ff6f1862870a6cfeb159e4f4d`):
+
+| Policy Strategy | p₅₀ Latency | p₉₅ Latency | p₉₉ Latency | Throughput | Adversarial Agent Calls Blocked |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **OPA Sidecar (HTTP)** | `2.1500 ms` | `2.7100 ms` | `4.7000 ms` | `0.47 K/s` | `500 / 1,000` |
+| **`govguard-policy` (In-Process)** | **`0.0006 ms`** | **`0.0008 ms`** | **`0.0018 ms`** | **`1,194.35 K/s`** | **`1,000 / 1,000` (100%)** |
 
 ---
 
@@ -50,32 +33,26 @@ All benchmark telemetry is generated deterministically by `benchmark-harness` un
 
 ```text
 govguard-platform/
-├── depguard-sync/          # Core Java 21 / Spring Boot 3.4 AOP interceptor, graph registry & lock-free CAS engine
-├── benchmark-harness/      # Automated head-to-head simulation runner, SHA-256 verifier & 300-DPI chart generator
-├── paper1/                 # Camera-ready IEEE LaTeX manuscript, compiled PDF & high-resolution figures
-├── CITATION.cff            # Academic citation metadata (GitHub & Zenodo DOI integration)
-└── LICENSE                 # Apache License 2.0
+├── depguard-sync/        # Module 1 (v0.1.0): Lock-free CAS token-budget & dependency circuit breaker
+├── sla-canary-engine/    # Module 2 (v0.2.0): Dual-window burn-rate & p99 tail-latency canary controller
+├── govguard-policy/      # Module 3 (v0.3.0): Zero-trust mTLS/JWT & AI agent tool-call guard + SHA-256 ledger
+├── benchmarks/           # Raw benchmark CSV telemetry + SHA-256 integrity digests
+├── paper1/               # IEEE manuscript & figures for depguard-sync
+├── paper2/               # IEEE manuscript & figures for sla-canary-engine
+├── paper3/               # IEEE manuscript & pure-Java PNG figures for govguard-policy
+├── CITATION.cff          # GitHub & Zenodo BibTeX citation metadata
+└── LICENSE               # Apache License 2.0
 ```
 
 ---
 
 ## 4. Quick Start & Reproducibility
 
-### Build & Run Unit + 100-Thread Concurrency Tests
 ```bash
-mvn clean test
+# Run Module 3 Zero-Trust AI Agent Policy Benchmark & Pure-Java PNG Chart Generator
+javac -d govguard-policy/target/classes govguard-policy/src/main/java/io/govguard/policy/*.java
+java -cp govguard-policy/target/classes io.govguard.policy.PolicyBenchmarkRunner
+
+# Run Autonomous AI Agent Runtime Governance Demo
+java -cp govguard-policy/target/classes io.govguard.policy.AutonomousAgentRuntimeDemo
 ```
-
-### Execute Head-to-Head Benchmark & Verify SHA-256 Digest
-```bash
-mvn -pl benchmark-harness exec:java -Dexec.mainClass="io.govguard.harness.BenchmarkRunner"
-```
-
----
-
-## 5. Intellectual Property & Academic Citation
-
-* **Patent Pending:** Ezhilarasan Chandrasekaran, *"Dependency-Aware and Lock-Free Token-Budget Circuit Breaking System and Method for Distributed Microservices and Enterprise Large Language Model Gateways,"* **U.S. Provisional Patent Application No. 64/213,679**, filed December 7, 2026.
-* **Academic Paper:** Ezhilarasan Chandrasekaran, *"Dependency-Aware and Lock-Free Token-Budget Circuit Breaking for Distributed Microservices and Enterprise LLM Gateways,"* IEEE Manuscript (`paper1/DepGuard_Sync_IEEE_CameraReady.pdf`), 2026.
-
-To cite this repository in BibTeX, click **"Cite this repository"** in the right-hand GitHub sidebar (`CITATION.cff`).

@@ -1,0 +1,3 @@
+strategy,p50_ms,p95_ms,p99_ms,throughput_kps,blocked_mtls,blocked_jwt_exp,blocked_scope,blocked_hitl,chain_head_hash
+OPA_Sidecar_HTTP,2.1500,2.7100,4.7000,0.47,250,250,0,0,NONE
+GovGuard_Policy_InProcess,0.0006,0.0008,0.0018,1194.35,250,250,250,250,0b8b3cbe0a1d964be77f25922ea0edeebe3c110a74c239b25832144f29811144
