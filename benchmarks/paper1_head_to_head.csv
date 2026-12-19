@@ -1,5 +1,5 @@
 strategy,total_requests,admitted,fast_rejected,p50_ms,p95_ms,p99_ms,tokens_consumed
-Unprotected_REST,500,500,0,28,309,312,175000
-Resilience4j_CountBreaker,500,500,0,28,290,293,175000
-Istio_OutlierDetection,500,500,0,32,299,302,175000
-DepGuard_Sync_CAS,500,42,455,0,20,24,14700
+Unprotected_REST,500,500,0,27,310,312,175000
+Resilience4j_CountBreaker,500,500,0,28,291,293,175000
+Istio_OutlierDetection,500,500,0,31,298,301,175000
+DepGuard_Sync_CAS,500,37,460,0,20,25,12950

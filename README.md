@@ -8,6 +8,20 @@
 
 ---
 
+## ⚡ 60-Second Zero-Install Verification Demo (Docker Compose)
+
+Independent evaluators, peer reviewers, and enterprise architects can verify all three engines, JUnit 5 suites, and SHA-256 benchmark digests on any machine with **zero Java or Maven installation required**:
+
+```bash
+git clone https://github.com
+cd govguard-platform
+docker compose up --build
+```
+
+*(Alternatively, with JDK 21+ and Maven installed locally, run `./run-60s-demo.sh`.)*
+
+---
+
 ## 1. Unified 3-Module Architecture & Verified Zenodo DOIs
 
 | Module | Release | Core Capability & Incumbent Gap Solved | Zenodo DOIs & CSV SHA-256 Digest | Manuscript |

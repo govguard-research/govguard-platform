@@ -1,0 +1,8 @@
+services:
+  govguard-60s-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: govguard-60s-demo
+    environment:
+      - JAVA_TOOL_OPTIONS=-XX:+UseG1GC -Xmx512m
