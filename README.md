@@ -14,14 +14,16 @@ Independent evaluators, peer reviewers, and enterprise architects can run all th
 
 ### Option A: Local CLI (JDK 21+ & Maven)
 ```bash
-git clone https://github.com
+git clone https://github.com/govguard-research/govguard-platform.git
+
 cd govguard-platform
 ./run-60s-demo.sh
 ```
 
 ### Option B: Containerized (Optional — Requires Docker Desktop)
 ```bash
-git clone https://github.com
+git clone https://github.com/govguard-research/govguard-platform.git
+
 cd govguard-platform
 docker compose up --build
 ```
