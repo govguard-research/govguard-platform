@@ -23,5 +23,6 @@
         <module>depguard-sync</module>
         <module>benchmark-harness</module>
         <module>sla-canary-engine</module>
+        <module>govguard-policy</module>
     </modules>
 </project>
