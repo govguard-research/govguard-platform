@@ -21,6 +21,8 @@ cd govguard-platform
 
 ### Option B: Containerized (Optional — Requires Docker Desktop)
 ```bash
+git clone https://github.com
+cd govguard-platform
 docker compose up --build
 ```
 
