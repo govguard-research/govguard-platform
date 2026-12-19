@@ -8,17 +8,21 @@
 
 ---
 
-## ⚡ 60-Second Zero-Install Verification Demo (Docker Compose)
+## ⚡ 60-Second Verification Demo
 
-Independent evaluators, peer reviewers, and enterprise architects can verify all three engines, JUnit 5 suites, and SHA-256 benchmark digests on any machine with **zero Java or Maven installation required**:
+Independent evaluators, peer reviewers, and enterprise architects can run all three engines, JUnit 5 suites, and SHA-256 benchmark digests in under 60 seconds:
 
+### Option A: Local CLI (JDK 21+ & Maven)
 ```bash
-git clone https://github.com/govguard-research/govguard-platform.git
+git clone https://github.com
 cd govguard-platform
-docker compose up --build
+./run-60s-demo.sh
 ```
 
-*(Alternatively, with JDK 21+ and Maven installed locally, run `./run-60s-demo.sh`.)*
+### Option B: Containerized (Optional — Requires Docker Desktop)
+```bash
+docker compose up --build
+```
 
 ---
 
